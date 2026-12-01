@@ -5,3 +5,5 @@ clients/
 bin/
 # SapBERT model downloaded by init_test_bundle.py (.part while downloading)
 data/sapbert/sapbert.onnx*
+# Python bytecode, e.g. of learning_test/
+__pycache__/

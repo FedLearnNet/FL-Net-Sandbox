@@ -98,6 +98,36 @@ The following FL project is used for testing and should work. If your changes br
 - Add the US130-Hospital Readmission Federated NN Tool and connect the `csv input-data` into that Tool. Make sure to click on the gear icon of the tool to save the hyperparameters (the default ones work).
 *Make sure to click the save button!*
 
+### Automated learning test
+`test_learning.py` runs this workflow automatically (only Python 3 is needed). Start the sandbox first:
+```bash
+python3 test_learning.py                  # all cases
+python3 test_learning.py --case platform  # only one case, see --help for all options
+```
+It can be started right after `start_test_bundle.sh`, it waits until the schemas, the Tool and the data are ready. Then it:
+1. Runs the query `Hospital Readmission exists` until both clients find patients and the result stays the same. The counts are rounded, so this can't fully rule out that a client is still importing.
+2. Creates a project with all variables as dataset (wide format, joined on the patient id, keep first) and the US-130 Tool in its workflow.
+3. Runs these cases one after the other:
+
+   | Case | Aggregator |
+   |---|---|
+   | `platform` | the Platform |
+   | `client` | a client, chosen at random by the Platform |
+
+   Each one trains a public model with both clients, checks who aggregated, that the files of the model arrived on the Platform and that the model can be published.
+   The Platform can add several trainings to the same model. If that model is already published, the script publishes it again and says so.
+
+The exit code is `0` if all cases passed, otherwise `1` (`2` for invalid options). If a training fails, times out or you press Ctrl+C, the script stops the training it started, but no others. It only trains a few rounds, so the results say nothing about the quality of the model. Private models and predictions are not tested yet.
+
+The queries, projects and published models stay in the sandbox, so you can look at them in the Platform UI. They are all named or described with `test_learning`, except for the name of the model.
+
+**Adding a test:**
+- `learning_test/platform_api.py`: add the API calls.
+- `learning_test/steps.py`: add a step that uses them and checks the result with `check(...)`. Use `wait_until(...)` for anything that takes time.
+- `test_learning.py`: call the step in `run_test` or `run_case`. For another variant of the training, add it to `CASES`.
+
+`learning_test/api.py` handles the login and the requests and usually doesn't need to be changed. It refuses to send anything to other machines.
+
 ### Testing changes to the Tool API
 Please try to avoid changing the Tool API (pyfedappwrap) if possible.
 If you have to, make your changes in a clone of [Python-Tool-API](https://github.com/FedLearnNet/Python-Tool-API)
