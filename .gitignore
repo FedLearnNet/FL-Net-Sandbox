@@ -3,3 +3,5 @@ platforms/
 clients/
 # flnet installed by init_test_bundle.py
 bin/
+# SapBERT model downloaded by init_test_bundle.py (.part while downloading)
+data/sapbert/sapbert.onnx*

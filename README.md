@@ -6,7 +6,7 @@ These deployments are intended for testing out a complete FL-Net Network on one 
 # Quickstart
 If you just want to try it out with default settings:
 ```bash
-python3 init_test_bundle.py # just needs python3, no non stdlib packages required
+python3 init_test_bundle.py # just needs python3, no non stdlib packages required. Downloads the SapBERT model (~440 MB) if missing
 sh start_test_bundle.sh
 ```
 Then open the Platform UI at http://localhost:8250 and the two clients at http://localhost:8251 and http://127.0.0.1:8252 (Do NOT use localhost for the second client or the authentication for that client won't work). The Platform has the admin user `admin` with password `test`, the clients have the user `test` with password `test`. All Tools are owned by the admin user.
@@ -17,7 +17,7 @@ If you want to try out the federated learning, you can use the suggested [exampl
 # Intended developer Flow 
 ## Prerequisites
 - Docker and Docker Compose, Python 3 and curl on your machine.
-- [Git LFS](https://git-lfs.com/) installed (`git lfs install`) before cloning: the SapBERT model `data/sapbert/sapbert.onnx` is stored with Git LFS. If you cloned without it, run `git lfs pull` in this directory afterwards, otherwise the file is only a small pointer file.
+- Internet access and ~440 MB of disk space for the SapBERT model: it is not part of this repository, `init_test_bundle.py` downloads it to `data/sapbert/sapbert.onnx` if it is missing and verifies its checksum.
 - Build the docker image for each service you changed. The building depends on the repo, helepr scripts may be available.
 **Important: You can give these images any name, but end their name with `:testingtag` or `:tmptag`, e.g. `locallearning:testingtag`. The `start_test_bundle.sh` script tries to pull any image without the these suffixes.**
 

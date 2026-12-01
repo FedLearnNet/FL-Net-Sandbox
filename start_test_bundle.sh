@@ -5,6 +5,13 @@
 
 cd "$(dirname "$0")" || exit 1
 
+if [ ! -f data/sapbert/sapbert.onnx ]; then
+    echo "ERROR: data/sapbert/sapbert.onnx is missing. Reinitialize the bundle to download it: python3 init_test_bundle.py" >&2
+    echo "This deletes the existing deployments including all their data." >&2
+    echo "Alternatively, download it manually and save it as data/sapbert/sapbert.onnx: https://cloud.uni-hamburg.de/s/DmNHT4ZjzPNNc4b/download" >&2
+    exit 1
+fi
+
 # Space separated, so deployment directory names must not contain whitespace.
 DEPLOYMENTS="platforms/test"
 for dir in clients/*/; do

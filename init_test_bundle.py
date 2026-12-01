@@ -78,6 +78,8 @@ def ensure_sapbert_model():
     step(f"Downloading the SapBERT model to {SAPBERT_MODEL}")
     # only moved to its final name once complete and verified
     partial = SAPBERT_MODEL.with_name(SAPBERT_MODEL.name + ".part")
+    hint = ("This could be caused by internet issues or a temporary downtime of the file server, please try again "
+            "later. If the issue persists, contact the developers.")
     try:
         with urllib.request.urlopen(SAPBERT_URL, timeout=60) as response, partial.open("wb") as f:
             total = int(response.headers.get("Content-Length") or 0)
@@ -90,10 +92,10 @@ def ensure_sapbert_model():
                     print(f"  {reported * 10}% of {total / 1e6:.0f} MB", flush=True)
         actual = sha256(partial)
         if actual != SAPBERT_SHA256:
-            fail(f"{SAPBERT_URL} has the wrong checksum: expected {SAPBERT_SHA256}, got {actual}")
+            fail(f"{SAPBERT_URL} has the wrong checksum: expected {SAPBERT_SHA256}, got {actual}\n{hint}")
         partial.replace(SAPBERT_MODEL)
     except (OSError, http.client.HTTPException) as e:
-        fail(f"downloading {SAPBERT_URL} failed: {e}")
+        fail(f"downloading {SAPBERT_URL} failed: {e}\n{hint}")
     finally:
         if partial.exists():
             partial.unlink()
