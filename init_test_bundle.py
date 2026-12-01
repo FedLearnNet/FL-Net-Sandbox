@@ -7,20 +7,27 @@
 The deployment directories are generated and not committed: do not edit them, put testing changes into
 overrides/ (compose overrides, wrapper templates, images_used.env, realm-users/) or the settings below.
 Environment: FLNET_BIN = flnet binary to use (e.g. a local CLI build), otherwise the release FLNET_VERSION
-(default: staging) is installed into bin/.
+(default: staging) is installed into bin/. The SapBERT model (~440 MB) is downloaded into data/sapbert/ if missing.
 """
 import argparse
+import hashlib
+import http.client
 import json
 import os
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 BUNDLE = Path(__file__).resolve().parent
 OVERRIDES = BUNDLE / "overrides"
 DATA = BUNDLE / "data"
 INSTALL_SCRIPT = "https://raw.githubusercontent.com/FedLearnNet/FL-Net-CLI/main/install.sh"
+# Too large for git, so it is downloaded. When replacing the model, update the checksum as well (sha256sum)
+SAPBERT_MODEL = DATA / "sapbert" / "sapbert.onnx"
+SAPBERT_URL = "https://cloud.uni-hamburg.de/s/DmNHT4ZjzPNNc4b/download"
+SAPBERT_SHA256 = "59a69ac762f8849d79dd44788bd116435f10d77ee5e83e5cafb2cd5f403db635"
 # flnet keeps its instances in $FLNET_HOME/{platforms,clients}: the bundle directory itself, so instances in
 # ~/fl-net with the same names don't collide
 FLNET_ENV = {"FLNET_HOME": str(BUNDLE)}
@@ -52,6 +59,44 @@ def run(command, cwd=None, env=None):
     result = subprocess.run(command, cwd=cwd, env={**os.environ, **(env or {})})
     if result.returncode != 0:
         fail(f"'{' '.join(map(str, command))}' failed with exit code {result.returncode}")
+
+
+def sha256(file):
+    digest = hashlib.sha256()
+    with file.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def ensure_sapbert_model():
+    """Downloads the SapBERT model unless the right one is there (a git lfs pointer file is replaced as well)."""
+    if SAPBERT_MODEL.is_file():
+        if sha256(SAPBERT_MODEL) == SAPBERT_SHA256:
+            return
+        print(f"{SAPBERT_MODEL} does not have the expected checksum, downloading it again")
+    step(f"Downloading the SapBERT model to {SAPBERT_MODEL}")
+    # only moved to its final name once complete and verified
+    partial = SAPBERT_MODEL.with_name(SAPBERT_MODEL.name + ".part")
+    try:
+        with urllib.request.urlopen(SAPBERT_URL, timeout=60) as response, partial.open("wb") as f:
+            total = int(response.headers.get("Content-Length") or 0)
+            done = reported = 0
+            while chunk := response.read(1 << 20):
+                f.write(chunk)
+                done += len(chunk)
+                if total and done * 10 // total > reported:
+                    reported = done * 10 // total
+                    print(f"  {reported * 10}% of {total / 1e6:.0f} MB", flush=True)
+        actual = sha256(partial)
+        if actual != SAPBERT_SHA256:
+            fail(f"{SAPBERT_URL} has the wrong checksum: expected {SAPBERT_SHA256}, got {actual}")
+        partial.replace(SAPBERT_MODEL)
+    except (OSError, http.client.HTTPException) as e:
+        fail(f"downloading {SAPBERT_URL} failed: {e}")
+    finally:
+        if partial.exists():
+            partial.unlink()
 
 
 def flnet_binary():
@@ -162,9 +207,10 @@ def main():
     if not shutil.which("docker"):
         fail("docker is required")
     for file in (DATA / "certs" / "fullchain.pem", DATA / "certs" / "privkey.pem",
-                 DATA / "sapbert" / "sapbert.onnx", DATA / "sapbert" / "tokenizer.json"):
+                 DATA / "sapbert" / "tokenizer.json"):
         if not file.is_file():
             fail(f"{file} missing")
+    ensure_sapbert_model()
 
     flnet = flnet_binary()
     remove_existing(args.yes)
